@@ -391,6 +391,13 @@
             font-size: 13px;
         }
 
+        .footer-connect {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 220px;
+            gap: 14px;
+            align-items: stretch;
+        }
+
         .footer-contact-list {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -462,6 +469,61 @@
             line-height: 1.6;
         }
 
+        .footer-qr-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: linear-gradient(180deg, rgba(191, 230, 247, 0.14), rgba(255, 255, 255, 0.05));
+            border: 1px solid rgba(191, 230, 247, 0.18);
+            box-shadow: 0 16px 32px rgba(5, 17, 26, 0.18);
+        }
+
+        .footer-qr-label {
+            display: inline-flex;
+            align-self: flex-start;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(10, 27, 39, 0.38);
+            color: #9fd6ee;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .footer-qr-title {
+            margin: 0;
+            color: #f3fbff;
+            font-size: 18px;
+            line-height: 1.3;
+        }
+
+        .footer-qr-note {
+            margin: 0;
+            color: rgba(219, 231, 240, 0.78);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .footer-qr-shell {
+            width: 164px;
+            height: 164px;
+            margin-top: 4px;
+            border-radius: 22px;
+            background: #ffffff;
+            box-shadow: inset 0 0 0 1px rgba(15, 36, 52, 0.08);
+            overflow: hidden;
+        }
+
+        .footer-qr-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 22px;
+            display: block;
+        }
+
         @media (max-width: 900px) {
             .main-container {
                 grid-template-columns: 1fr;
@@ -497,6 +559,10 @@
             .footer-title {
                 font-size: 24px;
             }
+
+            .footer-connect {
+                grid-template-columns: 1fr;
+            }
         }
 
         @media (max-width: 600px) {
@@ -510,6 +576,11 @@
 
             .footer-contact-item {
                 min-height: 0;
+            }
+
+            .footer-qr-shell {
+                width: 150px;
+                height: 150px;
             }
         }
     </style>
@@ -703,7 +774,10 @@
                 footer_phone_hint: '立即致电',
                 footer_email_hint: '发送邮件',
                 footer_facebook_hint: '访问主页',
-                footer_empty: '管理员配置后，联系信息会显示在这里。'
+                footer_empty: '管理员配置后，联系信息会显示在这里。',
+                footer_qr_label: '扫码',
+                footer_qr_title: '扫码快速访问',
+                footer_qr_note: '使用手机扫码，快速打开我们的官方页面。'
             },
             en: {
                 title: 'Jewelry Certificate Inquiry',
@@ -754,7 +828,10 @@
                 footer_phone_hint: 'Call us',
                 footer_email_hint: 'Send email',
                 footer_facebook_hint: 'Visit page',
-                footer_empty: 'Contact information will appear here after it is configured by the administrator.'
+                footer_empty: 'Contact information will appear here after it is configured by the administrator.',
+                footer_qr_label: 'Scan',
+                footer_qr_title: 'Quick access QR',
+                footer_qr_note: 'Scan with your phone to open our official page instantly.'
             }
         };
 

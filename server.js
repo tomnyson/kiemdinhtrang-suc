@@ -66,7 +66,9 @@ const normalizeBaseUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
 const DEFAULT_CONTACT_SETTINGS = {
   phone: null,
   email: null,
-  facebook_url: null
+  facebook_url: null,
+  qr_image_url: null,
+  qr_image_path: null
 };
 const adminEmailSet = new Set(
   String(ADMIN_EMAILS)
@@ -75,9 +77,13 @@ const adminEmailSet = new Set(
     .filter(Boolean)
 );
 
-function isMissingSiteSettingsTableError(error) {
+function isMissingSiteSettingsSchemaError(error) {
   const message = String(error?.message || '');
-  return message.includes("Could not find the table 'public.site_settings' in the schema cache");
+  return message.includes('site_settings') && (
+    message.includes('schema cache') ||
+    message.includes('qr_image_url does not exist') ||
+    message.includes('qr_image_path does not exist')
+  );
 }
 
 async function requireAuth(req, res, next) {
@@ -222,34 +228,53 @@ function normalizeContactSettings(input = {}) {
   };
 }
 
+async function resolveContactSettings(settings) {
+  if (!settings) return { ...DEFAULT_CONTACT_SETTINGS };
+
+  if (!settings.qr_image_path) {
+    return {
+      ...DEFAULT_CONTACT_SETTINGS,
+      ...settings,
+      qr_image_url: settings.qr_image_url || null
+    };
+  }
+
+  const signedUrl = await getSignedImageUrl(settings.qr_image_path);
+  return {
+    ...DEFAULT_CONTACT_SETTINGS,
+    ...settings,
+    qr_image_url: signedUrl || settings.qr_image_url || null
+  };
+}
+
 async function getContactSettings() {
   const { data, error } = await supabase
     .from('site_settings')
-    .select('phone, email, facebook_url')
+    .select('phone, email, facebook_url, qr_image_url, qr_image_path')
     .eq('key', 'global')
     .maybeSingle();
 
   if (error) {
-    if (isMissingSiteSettingsTableError(error)) {
+    if (isMissingSiteSettingsSchemaError(error)) {
       return readLocalContactSettings();
     }
     throw new Error(error.message);
   }
 
-  return {
+  return resolveContactSettings({
     ...DEFAULT_CONTACT_SETTINGS,
     ...(data || {})
-  };
+  });
 }
 
 async function readLocalContactSettings() {
   try {
     const raw = await fs.readFile(LOCAL_CONTACT_SETTINGS_PATH, 'utf8');
     const parsed = JSON.parse(raw);
-    return {
+    return resolveContactSettings({
       ...DEFAULT_CONTACT_SETTINGS,
       ...parsed
-    };
+    });
   } catch (err) {
     if (err?.code === 'ENOENT') {
       return { ...DEFAULT_CONTACT_SETTINGS };
@@ -269,10 +294,10 @@ async function writeLocalContactSettings(settings) {
     'utf8'
   );
 
-  return {
+  return resolveContactSettings({
     ...DEFAULT_CONTACT_SETTINGS,
     ...settings
-  };
+  });
 }
 
 async function renderPublicIndex(req, res) {
@@ -324,31 +349,55 @@ app.get('/settings/contact', requireAdmin, async (req, res) => {
   }
 });
 
-app.put('/settings/contact', requireAdmin, async (req, res) => {
+app.put('/settings/contact', requireAdmin, upload.single('qrImage'), async (req, res) => {
   try {
     const payload = normalizeContactSettings(req.body || {});
+    const removeQrImage = String(req.body?.removeQrImage || '').toLowerCase() === 'true';
+    const existingSettings = await getContactSettings();
+    let nextQrImagePath = existingSettings.qr_image_path || null;
+    let nextQrImageUrl = existingSettings.qr_image_url || null;
+
+    if (req.file) {
+      const uploadedQrImage = await uploadImage(req.file);
+      nextQrImagePath = uploadedQrImage.imagePath;
+      nextQrImageUrl = uploadedQrImage.imageUrl;
+    } else if (removeQrImage) {
+      nextQrImagePath = null;
+      nextQrImageUrl = null;
+    }
+
+    if (req.file && existingSettings.qr_image_path) {
+      await deleteImage(existingSettings.qr_image_path);
+    } else if (removeQrImage && existingSettings.qr_image_path) {
+      await deleteImage(existingSettings.qr_image_path);
+    }
+
+    const settingsRecord = {
+      key: 'global',
+      ...payload,
+      qr_image_path: nextQrImagePath,
+      qr_image_url: nextQrImageUrl
+    };
+
     const { data, error } = await supabase
       .from('site_settings')
-      .upsert({
-        key: 'global',
-        ...payload
-      }, {
+      .upsert(settingsRecord, {
         onConflict: 'key'
       })
-      .select('phone, email, facebook_url')
+      .select('phone, email, facebook_url, qr_image_url, qr_image_path')
       .single();
 
     if (error) {
-      if (isMissingSiteSettingsTableError(error)) {
-        return res.json(await writeLocalContactSettings(payload));
+      if (isMissingSiteSettingsSchemaError(error)) {
+        return res.json(await writeLocalContactSettings(settingsRecord));
       }
       return res.status(500).json({ error: error.message });
     }
 
-    return res.json({
+    return res.json(await resolveContactSettings({
       ...DEFAULT_CONTACT_SETTINGS,
       ...(data || {})
-    });
+    }));
   } catch (err) {
     const statusCode = err.message.includes('must') || err.message.includes('valid') ? 400 : 500;
     return res.status(statusCode).json({ error: err.message });

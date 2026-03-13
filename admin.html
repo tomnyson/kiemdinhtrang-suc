@@ -244,6 +244,38 @@
             color: #991b1b;
         }
 
+        .settings-help {
+            margin-top: -8px;
+            margin-bottom: 16px;
+            color: #667085;
+            font-size: 13px;
+        }
+
+        .contact-qr-preview {
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px dashed #bfd2e2;
+            border-radius: 10px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+        }
+
+        .contact-qr-preview img {
+            width: 72px;
+            height: 72px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 1px solid #d8e1ea;
+        }
+
+        .contact-qr-preview strong {
+            display: block;
+            color: #0f4c7a;
+            margin-bottom: 4px;
+        }
+
         /* List View Styles */
         .controls-area {
             display: flex;
@@ -436,6 +468,19 @@
                     <div class="form-group">
                         <label>Facebook Link</label>
                         <input type="url" id="contactFacebook" class="form-control" placeholder="https://facebook.com/your-page">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Footer QR Logo Image</label>
+                    <input type="file" id="contactQrImage" class="form-control" accept="image/*" onchange="previewContactQrImage(this)">
+                    <input type="hidden" id="contactQrRemove" value="false">
+                    <div class="settings-help">This image will appear at the center of the footer QR code.</div>
+                    <div id="contactQrPreview" class="contact-qr-preview">
+                        <img id="contactQrPreviewImg" src="" alt="Footer QR logo preview">
+                        <div>
+                            <strong>Footer QR logo</strong>
+                            <button type="button" class="btn-danger" onclick="clearContactQrImage()">Remove image</button>
+                        </div>
                     </div>
                 </div>
 
@@ -798,10 +843,41 @@
                 document.getElementById('contactPhone').value = data.phone || '';
                 document.getElementById('contactEmail').value = data.email || '';
                 document.getElementById('contactFacebook').value = data.facebook_url || '';
+                document.getElementById('contactQrRemove').value = 'false';
+
+                if (data.qr_image_url) {
+                    document.getElementById('contactQrPreviewImg').src = data.qr_image_url;
+                    document.getElementById('contactQrPreview').style.display = 'flex';
+                } else {
+                    document.getElementById('contactQrImage').value = '';
+                    document.getElementById('contactQrPreviewImg').src = '';
+                    document.getElementById('contactQrPreview').style.display = 'none';
+                    document.getElementById('contactQrRemove').value = 'false';
+                }
             } catch (err) {
                 console.error('Contact settings load error:', err);
                 showContactStatus(`Failed to load contact settings: ${err.message}`, 'error');
             }
+        }
+
+        function previewContactQrImage(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+
+            document.getElementById('contactQrRemove').value = 'false';
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                document.getElementById('contactQrPreviewImg').src = event.target.result;
+                document.getElementById('contactQrPreview').style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearContactQrImage() {
+            document.getElementById('contactQrImage').value = '';
+            document.getElementById('contactQrPreviewImg').src = '';
+            document.getElementById('contactQrPreview').style.display = 'none';
+            document.getElementById('contactQrRemove').value = 'true';
         }
 
         // RENDER
@@ -1031,23 +1107,36 @@
             clearContactStatus();
 
             try {
-                const payload = {
-                    phone: document.getElementById('contactPhone').value,
-                    email: document.getElementById('contactEmail').value,
-                    facebook_url: document.getElementById('contactFacebook').value
-                };
+                const formData = new FormData();
+                formData.append('phone', document.getElementById('contactPhone').value);
+                formData.append('email', document.getElementById('contactEmail').value);
+                formData.append('facebook_url', document.getElementById('contactFacebook').value);
+                formData.append('removeQrImage', document.getElementById('contactQrRemove').value);
+
+                const qrImageFile = document.getElementById('contactQrImage').files[0];
+                if (qrImageFile) {
+                    formData.append('qrImage', qrImageFile);
+                }
 
                 const saved = await apiRequest('/settings/contact', {
                     method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
+                    body: formData
                 });
 
                 document.getElementById('contactPhone').value = saved.phone || '';
                 document.getElementById('contactEmail').value = saved.email || '';
                 document.getElementById('contactFacebook').value = saved.facebook_url || '';
+                document.getElementById('contactQrRemove').value = 'false';
+                document.getElementById('contactQrImage').value = '';
+
+                if (saved.qr_image_url) {
+                    document.getElementById('contactQrPreviewImg').src = saved.qr_image_url;
+                    document.getElementById('contactQrPreview').style.display = 'flex';
+                } else {
+                    document.getElementById('contactQrPreviewImg').src = '';
+                    document.getElementById('contactQrPreview').style.display = 'none';
+                }
+
                 showContactStatus('Contact settings saved.', 'success');
             } catch (err) {
                 showContactStatus(err.message || 'Failed to save contact settings.', 'error');

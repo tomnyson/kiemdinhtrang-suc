@@ -16,9 +16,14 @@ create table if not exists public.site_settings (
   phone text,
   email text,
   facebook_url text,
+  qr_image_url text,
+  qr_image_path text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.site_settings add column if not exists qr_image_url text;
+alter table public.site_settings add column if not exists qr_image_path text;
 
 create or replace function public.set_updated_at()
 returns trigger as $$

@@ -7,40 +7,49 @@
             <p class="footer-meta" data-i18n="footer_rights">&copy; 2026 Certificate Verification System. All rights reserved.</p>
         </div>
 
-        <% if (contactSettings.phone || contactSettings.email || contactSettings.facebook_url) { %>
-            <div class="footer-contact-list">
-                <% if (contactSettings.phone) { %>
-                    <div class="footer-contact-item">
-                        <a class="footer-contact-link" href="tel:<%= String(contactSettings.phone).replace(/[^+\d]/g, '') %>">
-                            <span class="footer-contact-label" data-i18n="footer_phone">Phone</span>
-                            <strong class="footer-contact-value"><%= contactSettings.phone %></strong>
-                            <span class="footer-contact-hint" data-i18n="footer_phone_hint">Call us</span>
-                        </a>
+        <div class="footer-connect">
+            <% if (contactSettings.phone || contactSettings.email || contactSettings.facebook_url) { %>
+                <div class="footer-contact-list">
+                    <% if (contactSettings.phone) { %>
+                        <div class="footer-contact-item">
+                            <a class="footer-contact-link" href="tel:<%= String(contactSettings.phone).replace(/[^+\d]/g, '') %>">
+                                <span class="footer-contact-label" data-i18n="footer_phone">Phone</span>
+                                <strong class="footer-contact-value"><%= contactSettings.phone %></strong>
+                                <span class="footer-contact-hint" data-i18n="footer_phone_hint">Call us</span>
+                            </a>
+                        </div>
+                    <% } %>
+                    <% if (contactSettings.email) { %>
+                        <div class="footer-contact-item">
+                            <a class="footer-contact-link" href="mailto:<%= contactSettings.email %>">
+                                <span class="footer-contact-label" data-i18n="footer_email">Email</span>
+                                <strong class="footer-contact-value"><%= contactSettings.email %></strong>
+                                <span class="footer-contact-hint" data-i18n="footer_email_hint">Send email</span>
+                            </a>
+                        </div>
+                    <% } %>
+                    <% if (contactSettings.facebook_url) { %>
+                        <div class="footer-contact-item">
+                            <a class="footer-contact-link" href="<%= contactSettings.facebook_url %>" target="_blank" rel="noopener noreferrer">
+                                <span class="footer-contact-label" data-i18n="footer_facebook">Facebook</span>
+                                <strong class="footer-contact-value">facebook.com</strong>
+                                <span class="footer-contact-hint" data-i18n="footer_facebook_hint">Visit page</span>
+                            </a>
+                        </div>
+                    <% } %>
+                </div>
+            <% } %>
+
+            <% if (contactSettings.qr_image_url) { %>
+                <div class="footer-qr-panel">
+                    <span class="footer-qr-label" data-i18n="footer_qr_label">Scan</span>
+                    <h3 class="footer-qr-title" data-i18n="footer_qr_title">Quick access QR</h3>
+                    <p class="footer-qr-note" data-i18n="footer_qr_note">Scan with your phone to open our official page instantly.</p>
+                    <div class="footer-qr-shell">
+                        <img class="footer-qr-image" src="<%= contactSettings.qr_image_url %>" alt="Footer QR code">
                     </div>
-                <% } %>
-                <% if (contactSettings.email) { %>
-                    <div class="footer-contact-item">
-                        <a class="footer-contact-link" href="mailto:<%= contactSettings.email %>">
-                            <span class="footer-contact-label" data-i18n="footer_email">Email</span>
-                            <strong class="footer-contact-value"><%= contactSettings.email %></strong>
-                            <span class="footer-contact-hint" data-i18n="footer_email_hint">Send email</span>
-                        </a>
-                    </div>
-                <% } %>
-                <% if (contactSettings.facebook_url) { %>
-                    <div class="footer-contact-item">
-                        <a class="footer-contact-link" href="<%= contactSettings.facebook_url %>" target="_blank" rel="noopener noreferrer">
-                            <span class="footer-contact-label" data-i18n="footer_facebook">Facebook</span>
-                            <strong class="footer-contact-value">facebook.com</strong>
-                            <span class="footer-contact-hint" data-i18n="footer_facebook_hint">Visit page</span>
-                        </a>
-                    </div>
-                <% } %>
-            </div>
-        <% } else { %>
-            <div class="footer-contact-fallback" data-i18n="footer_empty">
-                Contact information will appear here after it is configured by the administrator.
-            </div>
-        <% } %>
+                </div>
+            <% } %>
+        </div>
     </div>
 </footer>
