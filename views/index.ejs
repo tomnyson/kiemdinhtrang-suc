@@ -316,6 +316,152 @@
             color: #2f5572;
         }
 
+        .site-footer {
+            position: relative;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at top left, rgba(140, 213, 220, 0.18), transparent 36%),
+                linear-gradient(135deg, #12324a 0%, #183247 48%, #0f2434 100%);
+            color: #dbe7f0;
+            padding: 28px 16px 24px;
+            border-top: 1px solid rgba(191, 230, 247, 0.22);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .site-footer::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(90deg, rgba(255, 255, 255, 0.05), transparent 28%),
+                repeating-linear-gradient(120deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 22px);
+            pointer-events: none;
+        }
+
+        .footer-inner {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: minmax(280px, 1.2fr) minmax(320px, 1fr);
+            gap: 24px;
+            align-items: start;
+        }
+
+        .footer-brand {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 520px;
+        }
+
+        .footer-kicker {
+            display: inline-flex;
+            align-self: flex-start;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(191, 230, 247, 0.12);
+            border: 1px solid rgba(191, 230, 247, 0.2);
+            color: #a9d9ef;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .footer-title {
+            margin: 0;
+            font-size: 28px;
+            line-height: 1.05;
+            color: #f3fbff;
+            letter-spacing: 0.01em;
+        }
+
+        .footer-note {
+            margin: 0;
+            max-width: 46ch;
+            color: rgba(219, 231, 240, 0.8);
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .footer-meta {
+            margin: 6px 0 0;
+            color: rgba(219, 231, 240, 0.72);
+            font-size: 13px;
+        }
+
+        .footer-contact-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            align-self: stretch;
+        }
+
+        .footer-contact-item {
+            min-height: 104px;
+        }
+
+        .footer-contact-link,
+        .footer-contact-fallback {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 18px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+            border: 1px solid rgba(191, 230, 247, 0.16);
+            box-shadow: 0 16px 32px rgba(5, 17, 26, 0.16);
+            backdrop-filter: blur(8px);
+        }
+
+        .footer-contact-link {
+            color: #ffffff;
+            text-decoration: none;
+            transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+        }
+
+        .footer-contact-link:hover {
+            transform: translateY(-2px);
+            border-color: rgba(191, 230, 247, 0.36);
+            background: linear-gradient(180deg, rgba(191, 230, 247, 0.16), rgba(255, 255, 255, 0.06));
+        }
+
+        .footer-contact-label {
+            display: inline-flex;
+            align-self: flex-start;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(10, 27, 39, 0.38);
+            color: #9fd6ee;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .footer-contact-value {
+            color: #f5fbff;
+            font-size: 18px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .footer-contact-hint {
+            color: rgba(219, 231, 240, 0.68);
+            font-size: 12px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .footer-contact-fallback {
+            color: rgba(219, 231, 240, 0.76);
+            justify-content: center;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
         @media (max-width: 900px) {
             .main-container {
                 grid-template-columns: 1fr;
@@ -343,13 +489,34 @@
                 position: static;
                 margin-top: 8px;
             }
+
+            .footer-inner {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-title {
+                font-size: 24px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .site-footer {
+                padding-top: 22px;
+            }
+
+            .footer-contact-list {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-contact-item {
+                min-height: 0;
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <!-- Navigation -->
     <div class="nav-bar">
         <div class="nav-wrap">
             <div class="nav-container">
@@ -367,12 +534,8 @@
         </div>
     </div>
 
-    <!-- Main Content -->
     <div class="main-container">
-
-        <!-- Sidebar -->
         <div class="sidebar">
-            <!-- Search -->
             <div class="sidebar-box">
                 <div class="box-header" data-i18n="sidebar_search">证书查询</div>
                 <div class="box-content">
@@ -389,7 +552,6 @@
                 </div>
             </div>
 
-            <!-- Weather -->
             <div class="sidebar-box">
                 <div class="box-header" data-i18n="sidebar_weather">本地天气信息</div>
                 <div class="box-content weather-info">
@@ -401,7 +563,6 @@
                 </div>
             </div>
 
-            <!-- Working Hours -->
             <div class="sidebar-box">
                 <div class="box-header" data-i18n="sidebar_hours">工作时间</div>
                 <div class="box-content work-hours">
@@ -411,7 +572,6 @@
                 </div>
             </div>
 
-            <!-- News -->
             <div class="sidebar-box">
                 <div class="box-header" data-i18n="sidebar_news">新闻动态</div>
                 <div class="box-content">
@@ -423,7 +583,6 @@
             </div>
         </div>
 
-        <!-- Right Content -->
         <div class="content-area">
             <div class="result-header" data-i18n="result_header">您的查询结果如下</div>
 
@@ -431,7 +590,6 @@
 
             <div class="certificate">
                 <div class="cert-content">
-                    <!-- Left Column Specs -->
                     <div class="cert-details">
                         <div class="detail-row">
                             <div class="detail-label" data-i18n="label_mass">总质量</div>
@@ -476,25 +634,23 @@
                         </div>
                     </div>
 
-                    <!-- Right Column Image -->
                     <div class="cert-image-section">
                         <div class="cert-no-label" id="imgCaptionId">实验号: Z7281439</div>
                         <div class="cert-result"><span data-i18n="label_result">鉴定结果</span> <b style="font-size: 20px;" id="displayResult">翡翠</b>
                         </div>
 
-                        <!-- Product Image -->
                         <img src="bangle.png" alt="Jade Bangle" class="product-image">
                     </div>
                 </div>
 
-                <!-- Footer elements -->
                 <div class="file-code"><span data-i18n="label_file_code">文件码</span>: GKOIS</div>
                 <div class="qr-code" data-i18n="label_qr">QR CODE</div>
                 <div class="website-link"><span data-i18n="label_site">证书查询</span>: www.zbldzxzf.com</div>
             </div>
         </div>
-
     </div>
+
+    <%- include('partials/footer', { contactSettings }) %>
 
     <script>
         const translations = {
@@ -536,7 +692,18 @@
                 label_file_code: '文件码',
                 label_qr: '二维码',
                 label_site: '证书查询',
-                label_experiment: '实验号'
+                label_experiment: '实验号',
+                footer_rights: '© 2026 Certificate Verification System. All rights reserved.',
+                footer_kicker: '官方联系',
+                footer_title: '证书查询与客户服务',
+                footer_note: '如需证书复核、售后支持或业务咨询，可通过以下方式与我们联系。',
+                footer_phone: '电话',
+                footer_email: '邮箱',
+                footer_facebook: 'Facebook',
+                footer_phone_hint: '立即致电',
+                footer_email_hint: '发送邮件',
+                footer_facebook_hint: '访问主页',
+                footer_empty: '管理员配置后，联系信息会显示在这里。'
             },
             en: {
                 title: 'Jewelry Certificate Inquiry',
@@ -576,7 +743,18 @@
                 label_file_code: 'File Code',
                 label_qr: 'QR Code',
                 label_site: 'Certificate Check',
-                label_experiment: 'Certificate ID'
+                label_experiment: 'Certificate ID',
+                footer_rights: '© 2026 Certificate Verification System. All rights reserved.',
+                footer_kicker: 'Official Support',
+                footer_title: 'Certificate verification and customer contact',
+                footer_note: 'For verification support, after-sales questions, or business inquiries, please reach us through the channels below.',
+                footer_phone: 'Phone',
+                footer_email: 'Email',
+                footer_facebook: 'Facebook',
+                footer_phone_hint: 'Call us',
+                footer_email_hint: 'Send email',
+                footer_facebook_hint: 'Visit page',
+                footer_empty: 'Contact information will appear here after it is configured by the administrator.'
             }
         };
 
@@ -637,22 +815,18 @@
             });
         });
 
-        // Load data from Supabase based on URL param
         document.addEventListener('DOMContentLoaded', async () => {
             initLanguage();
-            // 1. Get ID from URL
             const urlParams = new URLSearchParams(window.location.search);
             const queryId = urlParams.get('id');
 
-            // 2. Fetch from server
             let data = null;
-            
+
             if (queryId) {
                 try {
                     const res = await fetch(`/certificate/${encodeURIComponent(queryId)}`);
                     if (res.ok) {
                         const product = await res.json();
-                        // Parse description JSON to get certificate fields
                         const certFields = JSON.parse(product.description || '{}');
                         data = {
                             certId: product.name,
@@ -665,14 +839,12 @@
                 }
             }
 
-            // Fallback: if no ID provided, try to get first certificate
             if (!data && !queryId) {
                 try {
                     const res = await fetch('/certificates/names');
                     if (res.ok) {
                         const names = await res.json();
                         if (names.length > 0) {
-                            // Redirect to first certificate
                             window.location.search = '?id=' + encodeURIComponent(names[0]);
                             return;
                         }
@@ -682,13 +854,11 @@
                 }
             }
 
-            // Show error if not found
             if (!data && queryId) {
                 alert('Certificate not found: ' + queryId);
                 return;
             }
 
-            // 3. Render Data
             if (data) {
                 currentData = data;
                 if (data.certId) {
@@ -707,7 +877,6 @@
                 if (data.remarks) document.getElementById('displayRemarks').innerText = data.remarks;
                 if (data.result) document.getElementById('displayResult').innerText = data.result;
 
-                // Image
                 const imgEl = document.querySelector('.product-image');
                 if (data.imageUrl && data.imageUrl.trim() !== '') {
                     imgEl.src = data.imageUrl;
@@ -715,7 +884,6 @@
                     imgEl.src = 'bangle.png';
                 }
 
-                // QR Code
                 const currentUrl = window.location.href.split('?')[0] + '?id=' + encodeURIComponent(data.certId);
                 const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(currentUrl)}`;
 
@@ -728,7 +896,6 @@
             }
         });
 
-        // Search Form Handler
         document.querySelector('.search-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const val = document.getElementById('searchIdDisplay').value;
@@ -737,7 +904,6 @@
             }
         });
 
-        // Random Button Handler
         document.getElementById('btnRandom').addEventListener('click', async () => {
             try {
                 const res = await fetch('/certificates/names');

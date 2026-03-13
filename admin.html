@@ -114,7 +114,14 @@
         .login-container h2 {
             text-align: center;
             color: #005bac;
-            margin-bottom: 30px;
+            margin-bottom: 10px;
+        }
+
+        .login-subtitle {
+            text-align: center;
+            color: #667085;
+            margin: 0 0 24px;
+            font-size: 14px;
         }
 
         .login-container .form-group {
@@ -134,6 +141,11 @@
             border-radius: 4px;
             margin-bottom: 20px;
             display: none;
+        }
+
+        .login-error.is-success {
+            background-color: #d1fae5;
+            color: #065f46;
         }
 
         .btn-google {
@@ -185,6 +197,51 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+        }
+
+        .settings-card {
+            border: 1px solid #d9e2ec;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 24px;
+            background: #f8fbff;
+        }
+
+        .settings-card h3 {
+            margin: 0 0 8px;
+            color: #0f4c7a;
+        }
+
+        .settings-card p {
+            margin: 0 0 18px;
+            color: #52606d;
+            font-size: 14px;
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        .status-message {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status-message.is-success {
+            display: block;
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-message.is-error {
+            display: block;
+            background: #fee2e2;
+            color: #991b1b;
         }
 
         /* List View Styles */
@@ -334,7 +391,8 @@
     <div class="main-content">
         <!-- Login View -->
         <div id="loginView" class="login-container">
-            <h2>🔐 Admin Login</h2>
+            <h2>Supabase Auth Login</h2>
+            <p class="login-subtitle">Sign in with Google or request a secure magic link from Supabase Auth.</p>
             <div class="login-error" id="loginError"></div>
             
             <button type="button" class="btn-google" onclick="loginWithGoogle()">
@@ -344,7 +402,7 @@
                     <path fill="#FBBC05" d="M3.964 10.71c-.18-.54-.282-1.117-.282-1.71s.102-1.17.282-1.71V4.958H.957C.347 6.173 0 7.548 0 9s.348 2.827.957 4.042l3.007-2.332z"/>
                     <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
                 </svg>
-                Login with Google
+                Continue with Google
             </button>
             
             <div class="divider"><span>or</span></div>
@@ -354,16 +412,37 @@
                     <label>Email</label>
                     <input type="email" id="loginEmail" class="form-control" required placeholder="admin@example.com">
                 </div>
-                <div class="form-group">
-                    <label>Password</label>
-                    <input type="password" id="loginPassword" class="form-control" required placeholder="••••••••">
-                </div>
-                <button type="submit" class="btn-primary" id="loginBtn">Login</button>
+                <button type="submit" class="btn-primary" id="loginBtn">Send Magic Link</button>
             </form>
         </div>
 
         <!-- Admin Container (shown after login) -->
         <div class="admin-container" id="adminContainer" style="display: none;">
+
+        <section class="settings-card">
+            <h3>Contact Settings</h3>
+            <p>These values appear in the public website footer.</p>
+
+            <form id="contactForm">
+                <div class="settings-grid">
+                    <div class="form-group">
+                        <label>Phone</label>
+                        <input type="text" id="contactPhone" class="form-control" placeholder="+84 123 456 789">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="contactEmail" class="form-control" placeholder="support@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Facebook Link</label>
+                        <input type="url" id="contactFacebook" class="form-control" placeholder="https://facebook.com/your-page">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" id="contactSaveBtn">Save Contact Info</button>
+                <div id="contactStatus" class="status-message"></div>
+            </form>
+        </section>
 
         <!-- List View -->
         <div id="listView">
@@ -515,6 +594,20 @@
             return `${getPublicBaseUrl()}/index.html?id=${encodeURIComponent(certId)}`;
         }
 
+        function getAdminRedirectUrl() {
+            return `${getPublicBaseUrl()}/admin.html`;
+        }
+
+        function hasAuthHash() {
+            return /(^#|[&#])(access_token|refresh_token|provider_token|expires_in|expires_at|token_type)=/i.test(window.location.hash);
+        }
+
+        function clearAuthHash() {
+            if (!hasAuthHash()) return;
+            const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+
         async function generateQrDataUrl(content, size = 180) {
             if (!window.QRCode?.toDataURL) {
                 return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(content)}`;
@@ -531,10 +624,7 @@
 
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (session) {
-                currentUser = session.user;
-                accessToken = session.access_token;
-                showAdminPanel();
-                await loadData();
+                await handleAuthenticatedSession(session);
             } else {
                 showLoginForm();
             }
@@ -542,16 +632,38 @@
             // Listen for auth changes
             supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 if (session) {
-                    currentUser = session.user;
-                    accessToken = session.access_token;
-                    showAdminPanel();
-                    await loadData();
+                    await handleAuthenticatedSession(session);
                 } else {
                     currentUser = null;
                     accessToken = null;
                     showLoginForm();
                 }
             });
+        }
+
+        async function handleAuthenticatedSession(session) {
+            currentUser = session.user;
+            accessToken = session.access_token;
+
+            try {
+                const profile = await apiRequest('/auth/me');
+                if (!profile?.isAdmin) {
+                    await supabaseClient.auth.signOut();
+                    showLoginError('This account is signed in but does not have admin access.');
+                    return;
+                }
+
+                currentUser = profile.user || session.user;
+                clearAuthHash();
+                showAdminPanel();
+                await Promise.all([loadData(), loadContactSettings()]);
+            } catch (err) {
+                console.error('Admin check error:', err);
+                currentUser = null;
+                accessToken = null;
+                showLoginForm();
+                showLoginError(err.message || 'Unable to verify admin access.');
+            }
         }
 
         function showLoginForm() {
@@ -569,8 +681,28 @@
 
         function showLoginError(msg) {
             const errorEl = document.getElementById('loginError');
+            errorEl.classList.remove('is-success');
             errorEl.textContent = msg;
             errorEl.style.display = 'block';
+        }
+
+        function showLoginSuccess(msg) {
+            const errorEl = document.getElementById('loginError');
+            errorEl.classList.add('is-success');
+            errorEl.textContent = msg;
+            errorEl.style.display = 'block';
+        }
+
+        function showContactStatus(msg, type = 'success') {
+            const statusEl = document.getElementById('contactStatus');
+            statusEl.className = `status-message is-${type}`;
+            statusEl.textContent = msg;
+        }
+
+        function clearContactStatus() {
+            const statusEl = document.getElementById('contactStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
         }
 
         // LOGIN WITH GOOGLE
@@ -579,7 +711,7 @@
                 const { data, error } = await supabaseClient.auth.signInWithOAuth({
                     provider: 'google',
                     options: {
-                        redirectTo: window.location.origin + '/admin.html'
+                        redirectTo: getAdminRedirectUrl()
                     }
                 });
                 if (error) throw error;
@@ -592,21 +724,26 @@
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('loginEmail').value;
-            const password = document.getElementById('loginPassword').value;
             const btn = document.getElementById('loginBtn');
 
             btn.disabled = true;
-            btn.textContent = 'Logging in...';
+            btn.textContent = 'Sending...';
             document.getElementById('loginError').style.display = 'none';
 
             try {
-                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                const { data, error } = await supabaseClient.auth.signInWithOtp({
+                    email,
+                    options: {
+                        emailRedirectTo: getAdminRedirectUrl()
+                    }
+                });
                 if (error) throw error;
+                showLoginSuccess('Magic link sent. Open your email and finish sign-in to continue.');
             } catch (err) {
-                showLoginError(err.message || 'Login failed');
+                showLoginError(err.message || 'Unable to send magic link');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Login';
+                btn.textContent = 'Send Magic Link';
             }
         });
 
@@ -651,6 +788,19 @@
             } catch (err) {
                 console.error('Load error:', err);
                 document.getElementById('tableBody').innerHTML = '<tr><td colspan="7">Failed to load data</td></tr>';
+            }
+        }
+
+        async function loadContactSettings() {
+            try {
+                clearContactStatus();
+                const data = await apiRequest('/settings/contact');
+                document.getElementById('contactPhone').value = data.phone || '';
+                document.getElementById('contactEmail').value = data.email || '';
+                document.getElementById('contactFacebook').value = data.facebook_url || '';
+            } catch (err) {
+                console.error('Contact settings load error:', err);
+                showContactStatus(`Failed to load contact settings: ${err.message}`, 'error');
             }
         }
 
@@ -870,6 +1020,40 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Save Certificate';
+            }
+        });
+
+        document.getElementById('contactForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('contactSaveBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            clearContactStatus();
+
+            try {
+                const payload = {
+                    phone: document.getElementById('contactPhone').value,
+                    email: document.getElementById('contactEmail').value,
+                    facebook_url: document.getElementById('contactFacebook').value
+                };
+
+                const saved = await apiRequest('/settings/contact', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                document.getElementById('contactPhone').value = saved.phone || '';
+                document.getElementById('contactEmail').value = saved.email || '';
+                document.getElementById('contactFacebook').value = saved.facebook_url || '';
+                showContactStatus('Contact settings saved.', 'success');
+            } catch (err) {
+                showContactStatus(err.message || 'Failed to save contact settings.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save Contact Info';
             }
         });
 

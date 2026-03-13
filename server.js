@@ -3,24 +3,39 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import crypto from 'crypto';
+import fs from 'fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const {
   PORT = 3000,
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
-  SUPABASE_SERVICE_ROLE_KEY,
+  SUPABASE_URL: rawSupabaseUrl,
+  SUPABASE_ANON_KEY: rawSupabaseAnonKey,
+  SUPABASE_SERVICE_ROLE_KEY: rawSupabaseServiceRoleKey,
   SUPABASE_BUCKET = 'product-images',
   SIGNED_URL_EXPIRES_IN = 31536000,
   ADMIN_EMAILS = '',
   PUBLIC_BASE_URL = ''
 } = process.env;
 
+const normalizeSupabaseKey = (value) => {
+  const normalized = String(value || '').trim();
+  const jwtStart = normalized.indexOf('eyJ');
+  return jwtStart >= 0 ? normalized.slice(jwtStart) : normalized;
+};
+
+const SUPABASE_URL = String(rawSupabaseUrl || '').trim();
+const SUPABASE_ANON_KEY = normalizeSupabaseKey(rawSupabaseAnonKey);
+const SUPABASE_SERVICE_ROLE_KEY = normalizeSupabaseKey(rawSupabaseServiceRoleKey);
+
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment.');
   process.exit(1);
+}
+
+if (SUPABASE_ANON_KEY && SUPABASE_ANON_KEY === SUPABASE_SERVICE_ROLE_KEY) {
+  console.warn('SUPABASE_ANON_KEY matches SUPABASE_SERVICE_ROLE_KEY. Update .env with the real anon key for safe browser auth.');
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -29,15 +44,17 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const LOCAL_CONTACT_SETTINGS_PATH = path.join(__dirname, 'data', 'site-settings.json');
 
 const app = express();
+app.set('views', path.join(__dirname, 'views'));
+app.set('view engine', 'ejs');
 app.use(cors({
   origin: true,
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json());
-app.use(express.static(__dirname));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -46,12 +63,22 @@ const upload = multer({
 
 const sanitizeFilename = (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_');
 const normalizeBaseUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
+const DEFAULT_CONTACT_SETTINGS = {
+  phone: null,
+  email: null,
+  facebook_url: null
+};
 const adminEmailSet = new Set(
   String(ADMIN_EMAILS)
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean)
 );
+
+function isMissingSiteSettingsTableError(error) {
+  const message = String(error?.message || '');
+  return message.includes("Could not find the table 'public.site_settings' in the schema cache");
+}
 
 async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
@@ -154,9 +181,115 @@ async function resolveImageUrl(record) {
   return { ...record, image_url: signedUrl || record.image_url || null };
 }
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
+function normalizeOptionalText(value) {
+  if (value === undefined || value === null) return null;
+  const normalized = String(value).trim();
+  return normalized === '' ? null : normalized;
+}
+
+function normalizeEmail(value) {
+  const normalized = normalizeOptionalText(value);
+  if (!normalized) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw new Error('Email must be a valid email address.');
+  }
+  return normalized.toLowerCase();
+}
+
+function normalizeFacebookUrl(value) {
+  const normalized = normalizeOptionalText(value);
+  if (!normalized) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new Error('Facebook link must be a valid absolute URL.');
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Facebook link must start with http:// or https://.');
+  }
+
+  return parsed.toString();
+}
+
+function normalizeContactSettings(input = {}) {
+  return {
+    phone: normalizeOptionalText(input.phone),
+    email: normalizeEmail(input.email),
+    facebook_url: normalizeFacebookUrl(input.facebook_url)
+  };
+}
+
+async function getContactSettings() {
+  const { data, error } = await supabase
+    .from('site_settings')
+    .select('phone, email, facebook_url')
+    .eq('key', 'global')
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSiteSettingsTableError(error)) {
+      return readLocalContactSettings();
+    }
+    throw new Error(error.message);
+  }
+
+  return {
+    ...DEFAULT_CONTACT_SETTINGS,
+    ...(data || {})
+  };
+}
+
+async function readLocalContactSettings() {
+  try {
+    const raw = await fs.readFile(LOCAL_CONTACT_SETTINGS_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_CONTACT_SETTINGS,
+      ...parsed
+    };
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return { ...DEFAULT_CONTACT_SETTINGS };
+    }
+    throw new Error(`Unable to read local contact settings: ${err.message}`);
+  }
+}
+
+async function writeLocalContactSettings(settings) {
+  await fs.mkdir(path.dirname(LOCAL_CONTACT_SETTINGS_PATH), { recursive: true });
+  await fs.writeFile(
+    LOCAL_CONTACT_SETTINGS_PATH,
+    JSON.stringify({
+      ...DEFAULT_CONTACT_SETTINGS,
+      ...settings
+    }, null, 2),
+    'utf8'
+  );
+
+  return {
+    ...DEFAULT_CONTACT_SETTINGS,
+    ...settings
+  };
+}
+
+async function renderPublicIndex(req, res) {
+  let contactSettings = DEFAULT_CONTACT_SETTINGS;
+
+  try {
+    contactSettings = await getContactSettings();
+  } catch (err) {
+    console.warn(`Failed to load contact settings: ${err.message}`);
+  }
+
+  return res.render('index', {
+    contactSettings
+  });
+}
+
+app.get(['/', '/index.html'], renderPublicIndex);
 
 app.get('/api/status', (req, res) => {
   res.json({ status: 'ok', service: 'products-api' });
@@ -171,6 +304,55 @@ app.get('/config', (req, res) => {
     supabaseAnonKey: SUPABASE_ANON_KEY,
     publicBaseUrl: normalizeBaseUrl(PUBLIC_BASE_URL)
   });
+});
+
+app.get('/auth/me', requireAuth, async (req, res) => {
+  return res.json({
+    user: {
+      id: req.user.id,
+      email: req.user.email || null
+    },
+    isAdmin: userHasAdminRole(req.user)
+  });
+});
+
+app.get('/settings/contact', requireAdmin, async (req, res) => {
+  try {
+    return res.json(await getContactSettings());
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/settings/contact', requireAdmin, async (req, res) => {
+  try {
+    const payload = normalizeContactSettings(req.body || {});
+    const { data, error } = await supabase
+      .from('site_settings')
+      .upsert({
+        key: 'global',
+        ...payload
+      }, {
+        onConflict: 'key'
+      })
+      .select('phone, email, facebook_url')
+      .single();
+
+    if (error) {
+      if (isMissingSiteSettingsTableError(error)) {
+        return res.json(await writeLocalContactSettings(payload));
+      }
+      return res.status(500).json({ error: error.message });
+    }
+
+    return res.json({
+      ...DEFAULT_CONTACT_SETTINGS,
+      ...(data || {})
+    });
+  } catch (err) {
+    const statusCode = err.message.includes('must') || err.message.includes('valid') ? 400 : 500;
+    return res.status(statusCode).json({ error: err.message });
+  }
 });
 
 app.get(['/admin', '/admin.html'], (req, res) => {
@@ -343,6 +525,8 @@ app.delete('/products/:id', requireAdmin, async (req, res) => {
     return res.status(500).json({ error: err.message });
   }
 });
+
+app.use(express.static(__dirname));
 
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
