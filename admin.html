@@ -276,6 +276,14 @@
             margin-bottom: 4px;
         }
 
+        .certificate-preview {
+            display: block;
+            max-width: 100%;
+            max-height: 320px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+        }
+
         /* List View Styles */
         .controls-area {
             display: flex;
@@ -589,6 +597,28 @@
                     </div>
                 </div>
 
+                <div class="form-group">
+                    <label for="certificateFile">Certificate file (证书图片)</label>
+                    <input type="file" id="certificateFile" class="form-control" accept="image/png,image/jpeg,image/webp" onchange="previewCertificate(this)">
+                    <input type="hidden" id="removeCertificate" value="false">
+                    <div class="settings-help" style="margin-top: 6px;">PNG, JPG or WebP, up to 10 MB. Upload the whole certificate as the lab issued it, including its QR code.</div>
+                    <div id="certificatePreview" style="display: none;">
+                        <img id="certificatePreviewImg" class="certificate-preview" src="" alt="Certificate file preview">
+                        <button type="button" class="btn-danger" onclick="clearCertificate()">Remove certificate</button>
+                    </div>
+                </div>
+
+                <div id="issuerFields" class="settings-grid" style="display: none;">
+                    <div class="form-group">
+                        <label for="issuer">Issued by (出证机构)</label>
+                        <input type="text" id="issuer" class="form-control" placeholder="Name of the lab">
+                    </div>
+                    <div class="form-group">
+                        <label for="issuerUrl">Lab's certificate check page (核验网址)</label>
+                        <input type="url" id="issuerUrl" class="form-control" placeholder="https://">
+                    </div>
+                </div>
+
                 <div style="margin-top: 20px;">
                     <button type="button" class="btn-cancel" onclick="showList()">Cancel</button>
                     <button type="submit" class="btn-primary" id="saveBtn">Save Certificate</button>
@@ -636,7 +666,7 @@
         }
 
         function getCertificateUrl(certId) {
-            return `${getPublicBaseUrl()}/index.html?id=${encodeURIComponent(certId)}`;
+            return `${getPublicBaseUrl()}/report/${encodeURIComponent(certId)}`;
         }
 
         function getAdminRedirectUrl() {
@@ -827,7 +857,8 @@
                     id: p.id,
                     certId: p.name,
                     imageUrl: p.image_url,
-                    ...JSON.parse(p.description || '{}')
+                    ...JSON.parse(p.description || '{}'),
+                    certificateUrl: p.certificate_url
                 }));
                 await renderTable();
             } catch (err) {
@@ -905,7 +936,7 @@
                 const imgDisplay = (item.imageUrl && item.imageUrl.trim() !== '') ? item.imageUrl : 'bangle.png';
 
                 tr.innerHTML = `
-                    <td><a href="${certificateUrl}" target="_blank" rel="noopener noreferrer">View Page</a></td>
+                    <td><a href="${certificateUrl}" target="_blank" rel="noopener noreferrer">${item.certificateUrl ? 'View certificate' : 'View page'}</a></td>
                     <td><strong>${item.certId}</strong></td>
                     <td><img src="${imgDisplay}" class="qr-thumb" style="object-fit: cover; border: 1px solid #ddd;" onerror="this.src='bangle.png'" /></td>
                     <td>${item.result || '-'}</td>
@@ -991,6 +1022,10 @@
                 clearImagePreview();
             }
 
+            document.getElementById('issuer').value = item.issuer || '';
+            document.getElementById('issuerUrl').value = item.issuerUrl || '';
+            showCertificate(item.certificateUrl);
+
             showForm();
         }
 
@@ -1014,7 +1049,38 @@
                 document.getElementById('remarks').value = '*****';
                 document.getElementById('result').value = '翡翠';
                 clearImagePreview();
+                showCertificate(null);
             }
+        }
+
+        // CERTIFICATE FILE
+        function showCertificate(url) {
+            document.getElementById('certificateFile').value = '';
+            document.getElementById('removeCertificate').value = 'false';
+            setCertificatePreview(url);
+        }
+
+        function setCertificatePreview(url) {
+            document.getElementById('certificatePreviewImg').src = url || '';
+            document.getElementById('certificatePreview').style.display = url ? 'block' : 'none';
+            document.getElementById('issuerFields').style.display = url ? 'grid' : 'none';
+            document.getElementById('issuer').required = Boolean(url);
+            document.getElementById('issuerUrl').required = Boolean(url);
+        }
+
+        function previewCertificate(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            document.getElementById('removeCertificate').value = 'false';
+            setCertificatePreview(URL.createObjectURL(file));
+        }
+
+        function clearCertificate() {
+            document.getElementById('certificateFile').value = '';
+            document.getElementById('removeCertificate').value = 'true';
+            document.getElementById('issuer').value = '';
+            document.getElementById('issuerUrl').value = '';
+            setCertificatePreview(null);
         }
 
         // IMAGE PREVIEW FUNCTIONS
@@ -1060,13 +1126,21 @@
                 magnification: document.getElementById('magnification').value,
                 standard: document.getElementById('standard').value,
                 remarks: document.getElementById('remarks').value,
-                result: document.getElementById('result').value
+                result: document.getElementById('result').value,
+                issuer: document.getElementById('issuer').value.trim(),
+                issuerUrl: document.getElementById('issuerUrl').value.trim()
             };
 
             const formData = new FormData();
             formData.append('name', document.getElementById('certId').value);
             formData.append('description', JSON.stringify(certData));
             formData.append('price', '0');
+
+            const certificateFile = document.getElementById('certificateFile').files[0];
+            if (certificateFile) {
+                formData.append('certificate', certificateFile);
+            }
+            formData.append('removeCertificate', document.getElementById('removeCertificate').value);
 
             // Add image file if selected
             const imageFile = document.getElementById('imageFile').files[0];

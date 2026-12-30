@@ -145,6 +145,26 @@
             font-size: 14px;
         }
 
+        .certificate-link {
+            display: block;
+            width: fit-content;
+            margin: 0 auto 16px;
+            padding: 9px 18px;
+            border-radius: 3px;
+            background: #2f7fbd;
+            color: #fff;
+            font-size: 14px;
+            text-decoration: none;
+        }
+
+        .certificate-link:hover {
+            background: #1e5d8d;
+        }
+
+        .certificate-link[hidden] {
+            display: none;
+        }
+
         .random-btn {
             background: #e1f0fb;
             color: #1f5e8d;
@@ -659,6 +679,8 @@
 
             <div class="cert-id-display" id="mainCertId">Z7281439</div>
 
+            <a class="certificate-link" id="certificateLink" target="_blank" rel="noopener" data-i18n="view_certificate" hidden>查验证书</a>
+
             <div class="certificate">
                 <div class="cert-content">
                     <div class="cert-details">
@@ -761,6 +783,7 @@
                 label_approver: '批准',
                 label_result: '鉴定结果',
                 label_file_code: '文件码',
+                view_certificate: '查验证书',
                 label_qr: '二维码',
                 label_site: '证书查询',
                 label_experiment: '实验号',
@@ -815,6 +838,7 @@
                 label_approver: 'Approver',
                 label_result: 'Result',
                 label_file_code: 'File Code',
+                view_certificate: 'Check certificate',
                 label_qr: 'QR Code',
                 label_site: 'Certificate Check',
                 label_experiment: 'Certificate ID',
@@ -908,7 +932,8 @@
                         data = {
                             certId: product.name,
                             imageUrl: product.image_url,
-                            ...certFields
+                            ...certFields,
+                            certificateUrl: product.certificate_url
                         };
                     }
                 } catch (err) {
@@ -938,6 +963,9 @@
 
             if (data) {
                 currentData = data;
+                const certificateLink = document.getElementById('certificateLink');
+                certificateLink.href = `/report/${encodeURIComponent(data.certId)}`;
+                certificateLink.hidden = !data.certificateUrl;
                 if (data.certId) {
                     document.getElementById('searchIdDisplay').value = data.certId;
                     document.getElementById('mainCertId').innerText = data.certId;
@@ -961,7 +989,9 @@
                     imgEl.src = 'bangle.png';
                 }
 
-                const currentUrl = window.location.href.split('?')[0] + '?id=' + encodeURIComponent(data.certId);
+                const currentUrl = data.certificateUrl
+                    ? `${window.location.origin}/report/${encodeURIComponent(data.certId)}`
+                    : window.location.href.split('?')[0] + '?id=' + encodeURIComponent(data.certId);
                 const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(currentUrl)}`;
 
                 const qrContainer = document.querySelector('.qr-code');

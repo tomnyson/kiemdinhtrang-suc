@@ -7,6 +7,7 @@ import fs from 'fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { CertificateInputError, checkCertificateImage, listDetails, parseFields, readIssuer } from './lib/certificate-file.js';
 
 const {
   PORT = 3000,
@@ -45,6 +46,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const LOCAL_CONTACT_SETTINGS_PATH = path.join(__dirname, 'data', 'site-settings.json');
+const MAX_UPLOAD_MB = 10;
 
 const app = express();
 app.set('views', path.join(__dirname, 'views'));
@@ -58,8 +60,12 @@ app.use(express.json());
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 }
 });
+const uploadProductFiles = upload.fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'certificate', maxCount: 1 }
+]);
 
 const sanitizeFilename = (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_');
 const normalizeBaseUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
@@ -182,9 +188,49 @@ async function deleteImage(imagePath) {
 
 async function resolveImageUrl(record) {
   if (!record) return record;
-  if (!record.image_path) return record;
-  const signedUrl = await getSignedImageUrl(record.image_path);
-  return { ...record, image_url: signedUrl || record.image_url || null };
+  const [signedUrl, certificateUrl] = await Promise.all([
+    getSignedImageUrl(record.image_path),
+    getSignedImageUrl(parseFields(record.description).certificatePath)
+  ]);
+  return {
+    ...record,
+    image_url: signedUrl || record.image_url || null,
+    certificate_url: certificateUrl
+  };
+}
+
+/**
+ * Works out the description to save and stores a newly uploaded certificate file.
+ * The file path always comes from the server, never from the submitted description.
+ */
+async function prepareCertificate(req, existingDescription = null) {
+  const file = req.files?.certificate?.[0];
+  const { certificatePath: submittedPath, ...fields } = parseFields(req.body.description);
+  const currentPath = parseFields(existingDescription).certificatePath || null;
+  const keptPath = req.body.removeCertificate === 'true' ? null : currentPath;
+
+  if (!file && !keptPath) {
+    const description = submittedPath === undefined
+      ? normalizeOptionalText(req.body.description)
+      : JSON.stringify(fields);
+    return { description, uploadedPath: null, stalePath: currentPath };
+  }
+
+  if (file) checkCertificateImage(file);
+  const ownHosts = [req.hostname, PUBLIC_BASE_URL && new URL(PUBLIC_BASE_URL).hostname].filter(Boolean);
+  const issuer = readIssuer(fields, ownHosts);
+  const uploadedPath = file ? (await uploadImage(file)).imagePath : null;
+
+  return {
+    description: JSON.stringify({ ...fields, ...issuer, certificatePath: uploadedPath || keptPath }),
+    uploadedPath,
+    stalePath: uploadedPath ? currentPath : null
+  };
+}
+
+function sendSaveError(res, err) {
+  const status = err instanceof CertificateInputError ? 400 : 500;
+  return res.status(status).json({ error: err.message });
 }
 
 function normalizeOptionalText(value) {
@@ -421,6 +467,50 @@ app.get('/certificate/:name', async (req, res) => {
   return res.json(await resolveImageUrl(data));
 });
 
+// Public page that shows the uploaded certificate file
+app.get('/report/:name', async (req, res) => {
+  const { name } = req.params;
+
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('name', name)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) throw new Error(error.message);
+    if (data.length === 0) {
+      return res.status(404).render('certificate', {
+        certificate: null,
+        notice: {
+          title: 'Certificate not found',
+          message: `No certificate matches "${name}". Check the number, then search again.`
+        }
+      });
+    }
+
+    const fields = parseFields(data[0].description);
+    const { certificatePath, issuer, issuerUrl } = fields;
+    if (!certificatePath) return res.redirect(`/?id=${encodeURIComponent(name)}`);
+
+    const imageUrl = await getSignedImageUrl(certificatePath);
+    if (!imageUrl) throw new Error('Certificate file is missing from storage.');
+    return res.render('certificate', {
+      certificate: { id: name, imageUrl, issuer, issuerUrl, details: listDetails(fields) }
+    });
+  } catch (err) {
+    console.error(`Failed to load certificate ${name}: ${err.message}`);
+    return res.status(500).render('certificate', {
+      certificate: null,
+      notice: {
+        title: 'Certificate unavailable',
+        message: 'The certificate could not be loaded. Try again in a few minutes.'
+      }
+    });
+  }
+});
+
 // Public endpoint to get all certificate names for random selection
 app.get('/certificates/names', async (req, res) => {
   const { data, error } = await supabase
@@ -455,9 +545,10 @@ app.get('/products/:id', requireAdmin, async (req, res) => {
   return res.json(await resolveImageUrl(data));
 });
 
-app.post('/products', requireAdmin, upload.single('image'), async (req, res) => {
+app.post('/products', requireAdmin, uploadProductFiles, async (req, res) => {
+  let uploadedPath = null;
   try {
-    const { name, description = null, price } = req.body;
+    const { name, price } = req.body;
 
     if (!name || String(name).trim() === '') {
       return res.status(400).json({ error: 'Name is required.' });
@@ -468,13 +559,15 @@ app.post('/products', requireAdmin, upload.single('image'), async (req, res) => 
       return res.status(400).json({ error: 'Price must be a non-negative number.' });
     }
 
-    const { imageUrl, imagePath } = await uploadImage(req.file);
+    const certificate = await prepareCertificate(req);
+    uploadedPath = certificate.uploadedPath;
+    const { imageUrl, imagePath } = await uploadImage(req.files?.image?.[0]);
 
     const { data, error } = await supabase
       .from('products')
       .insert({
         name: String(name).trim(),
-        description: description ? String(description).trim() : null,
+        description: certificate.description,
         price: parsedPrice,
         image_url: imageUrl,
         image_path: imagePath
@@ -482,14 +575,16 @@ app.post('/products', requireAdmin, upload.single('image'), async (req, res) => 
       .select('*')
       .single();
 
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) throw new Error(error.message);
     return res.status(201).json(data);
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    await deleteImage(uploadedPath);
+    return sendSaveError(res, err);
   }
 });
 
-app.put('/products/:id', requireAdmin, upload.single('image'), async (req, res) => {
+app.put('/products/:id', requireAdmin, uploadProductFiles, async (req, res) => {
+  let uploadedPath = null;
   try {
     const { id } = req.params;
     const { name, description, price } = req.body;
@@ -512,10 +607,6 @@ app.put('/products/:id', requireAdmin, upload.single('image'), async (req, res) 
       updates.name = String(name).trim();
     }
 
-    if (description !== undefined) {
-      updates.description = description ? String(description).trim() : null;
-    }
-
     if (price !== undefined) {
       const parsedPrice = Number(price);
       if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
@@ -524,9 +615,18 @@ app.put('/products/:id', requireAdmin, upload.single('image'), async (req, res) 
       updates.price = parsedPrice;
     }
 
-    if (req.file) {
+    let stalePath = null;
+    if (description !== undefined) {
+      const certificate = await prepareCertificate(req, existing.description);
+      updates.description = certificate.description;
+      uploadedPath = certificate.uploadedPath;
+      stalePath = certificate.stalePath;
+    }
+
+    const imageFile = req.files?.image?.[0];
+    if (imageFile) {
       await deleteImage(existing.image_path);
-      const { imageUrl, imagePath } = await uploadImage(req.file);
+      const { imageUrl, imagePath } = await uploadImage(imageFile);
       updates.image_url = imageUrl;
       updates.image_path = imagePath;
     } else if (existing.image_path) {
@@ -540,10 +640,12 @@ app.put('/products/:id', requireAdmin, upload.single('image'), async (req, res) 
       .select('*')
       .single();
 
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) throw new Error(error.message);
+    await deleteImage(stalePath);
     return res.json(data);
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    await deleteImage(uploadedPath);
+    return sendSaveError(res, err);
   }
 });
 
@@ -569,6 +671,7 @@ app.delete('/products/:id', requireAdmin, async (req, res) => {
       .eq('id', id);
 
     if (error) return res.status(500).json({ error: error.message });
+    await deleteImage(parseFields(existing.description).certificatePath);
     return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -576,6 +679,14 @@ app.delete('/products/:id', requireAdmin, async (req, res) => {
 });
 
 app.use(express.static(__dirname));
+
+app.use((err, req, res, next) => {
+  if (!(err instanceof multer.MulterError)) return next(err);
+  const message = err.code === 'LIMIT_FILE_SIZE'
+    ? `The file is too large. The limit is ${MAX_UPLOAD_MB} MB.`
+    : 'The upload was not accepted. Choose the file again.';
+  return res.status(400).json({ error: message });
+});
 
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
