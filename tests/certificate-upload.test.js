@@ -93,3 +93,15 @@ test('returns 404 for an unknown certificate and requires sign-in to upload', as
   assert.equal((await fetch(`${BASE}/report/none`)).status, 404);
   assert.equal((await fetch(`${BASE}/products`, { method: 'POST' })).status, 401);
 });
+
+test('serves the files the pages need and nothing else from the project', async () => {
+  const status = async (path) => (await fetch(BASE + path)).status;
+  for (const path of ['/bangle.png', '/bg_pattern.png', '/favicon.ico', '/assets/certificate.css']) {
+    assert.equal(await status(path), 200, path);
+  }
+  const css = await fetch(`${BASE}/assets/certificate.css`);
+  assert.match(css.headers.get('content-type'), /^text\/css/);
+  for (const path of ['/.git/config', '/.env', '/server.js', '/supabase.sql', '/package.json', '/data/site-settings.json', '/node_modules/express/package.json']) {
+    assert.equal(await status(path), 404, path);
+  }
+});
