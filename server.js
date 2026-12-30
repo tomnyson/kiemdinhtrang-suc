@@ -678,7 +678,8 @@ app.delete('/products/:id', requireAdmin, async (req, res) => {
   }
 });
 
-app.use(express.static(__dirname));
+// Serve only public/, never the whole project folder. Vercel serves public/ itself.
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((err, req, res, next) => {
   if (!(err instanceof multer.MulterError)) return next(err);
