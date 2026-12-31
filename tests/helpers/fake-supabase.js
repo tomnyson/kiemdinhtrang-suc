@@ -19,7 +19,12 @@ export async function startFakeSupabase() {
     };
     const [, api, , ...rest] = url.pathname.split('/').map(decodeURIComponent);
 
-    if (api === 'auth') return send(200, { id: 'admin-1', email: 'admin@example.com', app_metadata: { role: 'admin' } });
+    if (api === 'auth') {
+      // "self-made-admin" is a normal account that edited its own user_metadata.
+      return req.headers.authorization === 'Bearer self-made-admin'
+        ? send(200, { id: 'user-1', email: 'user@example.com', app_metadata: {}, user_metadata: { role: 'admin', roles: ['admin'] } })
+        : send(200, { id: 'admin-1', email: 'admin@example.com', app_metadata: { role: 'admin' } });
+    }
 
     if (api === 'storage') {
       if (req.method === 'DELETE') {

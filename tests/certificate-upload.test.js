@@ -94,6 +94,12 @@ test('returns 404 for an unknown certificate and requires sign-in to upload', as
   assert.equal((await fetch(`${BASE}/products`, { method: 'POST' })).status, 401);
 });
 
+test('an account cannot make itself admin through its own metadata', async () => {
+  const headers = { authorization: 'Bearer self-made-admin' };
+  assert.equal((await fetch(`${BASE}/products`, { headers })).status, 403);
+  assert.equal((await fetch(`${BASE}/products/x`, { method: 'DELETE', headers })).status, 403);
+});
+
 test('serves the files the pages need and nothing else from the project', async () => {
   const status = async (path) => (await fetch(BASE + path)).status;
   for (const path of ['/bangle.png', '/bg_pattern.png', '/favicon.ico', '/assets/certificate.css']) {

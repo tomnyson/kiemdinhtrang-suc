@@ -910,6 +910,11 @@
             document.getElementById('contactQrRemove').value = 'true';
         }
 
+        function escapeHtml(value) {
+            const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+            return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]);
+        }
+
         // RENDER
         async function renderTable(filterText = '') {
             const tbody = document.getElementById('tableBody');
@@ -935,12 +940,12 @@
                 const imgDisplay = (item.imageUrl && item.imageUrl.trim() !== '') ? item.imageUrl : 'bangle.png';
 
                 tr.innerHTML = `
-                    <td><a href="${certificateUrl}" target="_blank" rel="noopener noreferrer">${item.certificateUrl ? 'View certificate' : 'View page'}</a></td>
-                    <td><strong>${item.certId}</strong></td>
-                    <td><img src="${imgDisplay}" class="qr-thumb" style="object-fit: cover; border: 1px solid #ddd;" onerror="this.src='bangle.png'" /></td>
-                    <td>${item.result || '-'}</td>
-                    <td>${item.mass || '-'}</td>
-                    <td><img src="${qrUrl}" class="qr-thumb" title="Link to ${item.certId}" /></td>
+                    <td><a href="${escapeHtml(certificateUrl)}" target="_blank" rel="noopener noreferrer">${item.certificateUrl ? 'View certificate' : 'View page'}</a></td>
+                    <td><strong>${escapeHtml(item.certId)}</strong></td>
+                    <td><img src="${escapeHtml(imgDisplay)}" class="qr-thumb" style="object-fit: cover; border: 1px solid #ddd;" onerror="this.src='bangle.png'" /></td>
+                    <td>${escapeHtml(item.result || '-')}</td>
+                    <td>${escapeHtml(item.mass || '-')}</td>
+                    <td><img src="${escapeHtml(qrUrl)}" class="qr-thumb" title="Link to ${escapeHtml(item.certId)}" /></td>
                     <td>
                         <button class="btn-edit" onclick="editItem(${index})">Edit</button>
                         <button class="btn-qr" onclick="downloadQr(${index})">Download QR</button>
