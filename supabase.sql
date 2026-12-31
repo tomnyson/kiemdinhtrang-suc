@@ -48,3 +48,10 @@ execute function public.set_updated_at();
 insert into public.site_settings (key)
 values ('global')
 on conflict (key) do nothing;
+
+-- The public (anon) key is visible to every visitor. Only the server, which uses
+-- the service role key, may read or change these tables.
+alter table public.products enable row level security;
+alter table public.site_settings enable row level security;
+revoke all on public.products from anon, authenticated;
+revoke all on public.site_settings from anon, authenticated;

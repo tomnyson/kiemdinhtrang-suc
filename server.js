@@ -117,16 +117,9 @@ function userHasAdminRole(user) {
   const email = String(user.email || '').toLowerCase();
   if (adminEmailSet.size > 0 && email && adminEmailSet.has(email)) return true;
 
-  const appRole = user.app_metadata?.role;
-  const userRole = user.user_metadata?.role;
-  if (appRole === 'admin' || userRole === 'admin') return true;
-
-  const appRoles = user.app_metadata?.roles;
-  const userRoles = user.user_metadata?.roles;
-  if (Array.isArray(appRoles) && appRoles.includes('admin')) return true;
-  if (Array.isArray(userRoles) && userRoles.includes('admin')) return true;
-
-  return false;
+  // Never trust user_metadata here: every signed-in user can edit their own.
+  const { role, roles } = user.app_metadata || {};
+  return role === 'admin' || (Array.isArray(roles) && roles.includes('admin'));
 }
 
 async function requireAdmin(req, res, next) {
