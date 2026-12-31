@@ -17,11 +17,6 @@
         <p><%= notice.message %></p>
         <% } else { %>
         <h1>Certificate <%= certificate.id %></h1>
-        <div class="source">
-            <p>This is an uploaded copy, listed as issued by <strong><%= certificate.issuer %></strong>. Check the number on the lab's website.
-                <span lang="zh">此为上传的证书副本，请在出证机构网站核验证书编号。</span></p>
-            <a class="check" href="<%= certificate.issuerUrl %>" target="_blank" rel="noopener noreferrer nofollow">Check at <%= new URL(certificate.issuerUrl).hostname %></a>
-        </div>
         <% if (certificate.details.length > 0) { %>
         <dl class="details">
             <% certificate.details.forEach((row) => { %>

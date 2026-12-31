@@ -50,9 +50,8 @@ test('uploads, shows, replaces and removes a certificate file', async () => {
   const html = await page.text();
   assert.equal(page.status, 200);
   assert.ok(html.includes(firstFile), 'the uploaded image is on the page');
-  assert.ok(html.includes('https://lab.example/check'));
   assert.ok(html.includes('Total mass') && html.includes('58 &lt;g&gt;'), 'the details are on the page');
-  assert.ok(html.includes('Example &lt;Lab&gt;') && !html.includes('Example <Lab>'));
+  assert.ok(!html.includes('lab.example') && !html.includes('Example'), 'the issuer section is not on the page');
 
   const kept = await save({ method: 'PUT', path, fields: { ...issuer, mass: '5g', certificatePath: 'products/other.png' } });
   assert.equal(kept.status, 200);
